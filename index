@@ -1,0 +1,793 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence, useScroll, useSpring, useTransform, useMotionValue, useInView } from 'framer-motion';
+import { 
+  Github, Linkedin, Code, Cpu, Menu, X, Sun, Moon, 
+  Terminal, Database, Command, Fingerprint, Eye, 
+  ArrowRight, Box, Shield, Activity, Globe, Zap,
+  Layers, ChevronRight, Download, Monitor, Sparkles, Plus,
+  User, Briefcase, History, Calendar, MapPin,
+  GraduationCap, Trophy, Award, FileText, ExternalLink, Search,
+  Server, HardDrive, ChevronLeft, ChevronRight as ChevronRightIcon
+} from 'lucide-react';
+
+// --- Custom Hooks ---
+const useMagnetic = (intensity = 0.3) => {
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const ref = useRef(null);
+
+  const handleMouseMove = (e) => {
+    if (!ref.current) return;
+    const { clientX, clientY } = e;
+    const { left, top, width, height } = ref.current.getBoundingClientRect();
+    const x = clientX - (left + width / 2);
+    const y = clientY - (top + height / 2);
+    mouseX.set(x * intensity);
+    mouseY.set(y * intensity);
+  };
+
+  const handleMouseLeave = () => {
+    mouseX.set(0);
+    mouseY.set(0);
+  };
+
+  return { ref, x: mouseX, y: mouseY, handleMouseMove, handleMouseLeave };
+};
+
+// --- Custom Cursor Component ---
+const CustomCursor = () => {
+  const cursorX = useMotionValue(-100);
+  const cursorY = useMotionValue(-100);
+  const ringX = useSpring(cursorX, { damping: 25, stiffness: 250 });
+  const ringY = useSpring(cursorY, { damping: 25, stiffness: 250 });
+
+  useEffect(() => {
+    const moveCursor = (e) => {
+      cursorX.set(e.clientX);
+      cursorY.set(e.clientY);
+    };
+    window.addEventListener('mousemove', moveCursor);
+    return () => window.removeEventListener('mousemove', moveCursor);
+  }, [cursorX, cursorY]);
+
+  return (
+    <div className="hidden lg:block pointer-events-none fixed inset-0 z-[10000]">
+      {/* Main Dot */}
+      <motion.div
+        className="fixed w-3 h-3 bg-purple-600 rounded-full mix-blend-difference -translate-x-1/2 -translate-y-1/2"
+        style={{ x: cursorX, y: cursorY, left: 0, top: 0 }}
+      />
+      {/* Trailing Ring */}
+      <motion.div
+        className="fixed w-10 h-10 border border-purple-500/50 rounded-full -translate-x-1/2 -translate-y-1/2"
+        style={{ x: ringX, y: ringY, left: 0, top: 0 }}
+      />
+    </div>
+  );
+};
+
+// --- Photo Slider Component ---
+const ProjectSlider = ({ images }) => {
+  const [index, setIndex] = useState(0);
+
+  const next = () => setIndex((prev) => (prev + 1) % images.length);
+  const prev = () => setIndex((prev) => (prev - 1 + images.length) % images.length);
+
+  return (
+    <div className="relative w-full aspect-video rounded-[2.5rem] overflow-hidden group border border-white/10 shadow-2xl bg-slate-900">
+      <AnimatePresence mode="wait">
+        <motion.img
+          key={index}
+          src={images[index]}
+          initial={{ opacity: 0, scale: 1.1 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.95 }}
+          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+          className="w-full h-full object-cover"
+        />
+      </AnimatePresence>
+      
+      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+      
+      <div className="absolute inset-0 flex items-center justify-between px-6 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+        <button onClick={(e) => { e.stopPropagation(); prev(); }} className="w-14 h-14 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center text-white hover:bg-purple-600 transition-colors">
+          <ChevronLeft size={28} />
+        </button>
+        <button onClick={(e) => { e.stopPropagation(); next(); }} className="w-14 h-14 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center text-white hover:bg-purple-600 transition-colors">
+          <ChevronRightIcon size={28} />
+        </button>
+      </div>
+
+      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-3">
+        {images.map((_, i) => (
+          <button 
+            key={i} 
+            onClick={(e) => { e.stopPropagation(); setIndex(i); }}
+            className={`h-1.5 transition-all duration-500 rounded-full ${i === index ? 'w-10 bg-purple-500' : 'w-3 bg-white/30 hover:bg-white/50'}`} 
+          />
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// --- Shared Components ---
+const Reveal = ({ children, width = "w-full", delay = 0 }) => {
+  const ref = useRef(null);
+  const isInView = useInView(ref, { once: true, margin: "-10%" });
+
+  return (
+    <div ref={ref} className={`relative overflow-hidden ${width}`}>
+      <motion.div
+        variants={{
+          hidden: { y: 75, opacity: 0 },
+          visible: { y: 0, opacity: 1 },
+        }}
+        initial="hidden"
+        animate={isInView ? "visible" : "hidden"}
+        transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+};
+
+const MagneticButton = ({ children, className = "", onClick }) => {
+  const { ref, x, y, handleMouseMove, handleMouseLeave } = useMagnetic(0.2);
+  return (
+    <motion.button
+      ref={ref}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={{ x, y }}
+      onClick={onClick}
+      className={`relative ${className}`}
+    >
+      {children}
+    </motion.button>
+  );
+};
+
+// --- Evolution Modal Component ---
+const EvolutionModal = ({ isOpen, onClose, data, isDarkMode }) => {
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[1100] flex items-center justify-center p-6 md:p-12"
+        >
+          <motion.div 
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-xl"
+            onClick={onClose}
+          />
+          <motion.div 
+            initial={{ scale: 0.9, y: 20, opacity: 0 }}
+            animate={{ scale: 1, y: 0, opacity: 1 }}
+            exit={{ scale: 0.9, y: 20, opacity: 0 }}
+            className={`relative w-full max-w-4xl max-h-[85vh] overflow-hidden ${isDarkMode ? 'bg-slate-950 border-white/10' : 'bg-white border-slate-200'} border rounded-[3rem] shadow-2xl flex flex-col`}
+          >
+            <div className={`p-8 md:p-12 border-b ${isDarkMode ? 'border-white/5' : 'border-slate-100'} flex items-center justify-between`}>
+              <div>
+                <h4 className="text-[10px] font-black uppercase tracking-[0.5em] text-purple-500 mb-2 italic">Career Progression</h4>
+                <h3 className={`text-3xl md:text-5xl font-black italic uppercase tracking-tighter ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>My Evolution <span className="opacity-20">.</span></h3>
+              </div>
+              <button 
+                onClick={onClose}
+                className={`w-12 h-12 rounded-full ${isDarkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-slate-100 hover:bg-slate-200'} flex items-center justify-center transition-colors border ${isDarkMode ? 'border-white/10' : 'border-slate-200'}`}
+              >
+                <X size={20} className={isDarkMode ? 'text-white' : 'text-slate-900'} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-8 md:p-12 space-y-12 custom-scrollbar">
+              {data.map((item, i) => (
+                <div key={i} className={`relative pl-12 border-l ${isDarkMode ? 'border-white/10' : 'border-slate-200'} group`}>
+                  <div className={`absolute left-[-9px] top-0 w-4 h-4 rounded-full ${isDarkMode ? 'bg-slate-800' : 'bg-white'} border-2 border-purple-500 group-hover:scale-125 transition-transform`} />
+                  <div className="space-y-4">
+                    <span className="inline-block px-3 py-1 rounded-lg bg-purple-500/10 text-purple-600 text-[10px] font-black uppercase tracking-widest border border-purple-500/20">
+                      {item.year}
+                    </span>
+                    <h5 className={`text-2xl md:text-3xl font-black italic uppercase tracking-tight ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{item.role}</h5>
+                    <div className="flex flex-wrap items-center gap-6 opacity-60 text-[10px] font-black uppercase tracking-[0.2em]">
+                       <div className="flex items-center gap-2 font-bold"><Briefcase size={12}/> {item.company}</div>
+                       <div className="flex items-center gap-2 font-bold"><MapPin size={12}/> {item.location}</div>
+                    </div>
+                    <p className={`text-sm md:text-base ${isDarkMode ? 'text-slate-400' : 'text-slate-500'} font-medium leading-relaxed max-w-2xl`}>
+                      {item.desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+// --- App Structure ---
+const App = () => {
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [activeProjectTab, setActiveProjectTab] = useState("System Development");
+  const [activeAwardTab, setActiveAwardTab] = useState("Professional");
+  const [isEvolutionOpen, setIsEvolutionOpen] = useState(false);
+  const [selectedProject, setSelectedProject] = useState(null);
+  
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 100, damping: 30, restDelta: 0.001 });
+
+  // Hero Parallax Transforms
+  const heroTextX = useTransform(scrollYProgress, [0, 0.2], [0, -200]);
+  const heroTextXOpposite = useTransform(scrollYProgress, [0, 0.2], [0, 200]);
+  const heroOpacity = useTransform(scrollYProgress, [0, 0.15], [1, 0]);
+  const heroScale = useTransform(scrollYProgress, [0, 0.2], [1, 1.05]);
+  
+  // Persona Parallax
+  const personaImageY = useTransform(scrollYProgress, [0.1, 0.4], [0, -100]);
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 20);
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const data = {
+    evolution: [
+      { year: "2023 - PRESENT", role: "Senior IT Architect", company: "HF Service", location: "Kuala Lumpur", desc: "Leading system overhauls and digital transformation strategies for enterprise-level clients." },
+      { year: "2020 - 2023", role: "Full Stack Developer", company: "Logic Syndicate", location: "Selangor", desc: "Specialized in .NET Core and SQL optimization, handling massive data migrations and legacy updates." },
+      { year: "2018 - 2020", role: "System Engineer", company: "Cyber Node", location: "Johor", desc: "Maintained mission-critical FoxPro legacy systems while initiating the transition to web frameworks." },
+      { year: "2017", role: "Junior Developer", company: "Startup Hub", location: "Kuala Lumpur", desc: "Developing basic MIS modules and improving database query speeds for local SMEs." }
+    ],
+    awards: [
+      { id: 'p1', title: "Senior IT Architect", type: "Professional", caption: "Official certification of architectural leadership within the firm." },
+      { id: 'p2', title: "Microsoft Certified Expert", type: "Professional", caption: "Validated expertise in Azure Cloud and .NET stacks." },
+      { id: 'h1', title: "Modernization Award", type: "Achievement", caption: "Recognized for seamless porting of legacy systems to .NET." },
+      { id: 'h2', title: "Top Performer 2023", type: "Achievement", caption: "Awarded for maintaining 99.9% uptime across all nodes." },
+      { id: 'a1', title: "B.Sc. Computer Science", type: "Academic", caption: "Specialized in Software Engineering & Database Management." },
+      { id: 'p3', title: "SQL performance Master", type: "Professional", caption: "Advanced training in high-concurrency database optimization." }
+    ],
+    expertise: {
+      development: ["C#", ".NET", "PHP", "JS", "SQL", "MYSQL", "FOXPRO", "BOOTSTRAP", "DEVEXPRESS", "REACT", "TAILWIND", "TYPESCRIPT", "AZURE"],
+      aiPlatforms: ["SYNTHESIA", "GAMMA", "PERPLEXITY"],
+      marketing: ["SEO", "SEM", "GSC", "ANALYTICS", "MAILCHIMP"],
+      workflow: ["WORDPRESS", "WIX", "GIT", "ASANA", "LARKSUIT", "PIPEDRIVE", "SVN"]
+    },
+    showcase: [
+      { 
+        id: "s1", 
+        category: "Website Design", 
+        title: "Corporate Logic Portal", 
+        desc: "Enterprise-grade CMS with cinematic UI transitions.", 
+        img: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?q=80&w=800", 
+        version: "v4.1.0", 
+        status: "Operational",
+        summary: "A high-performance CMS designed for multi-tier enterprise management, focusing on real-time data visualization and secure node accessibility. Built to handle 100k+ concurrent requests with zero latency.",
+        info: { client: "Logistics Intl", year: "2023", role: "Lead Dev", stack: "React, .NET Core, SQL" },
+        images: [
+          "https://images.unsplash.com/photo-1460925895917-afdab827c52f?q=80&w=800", 
+          "https://images.unsplash.com/photo-1551434678-e076c223a692?q=80&w=800",
+          "https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=800"
+        ],
+        url: "#"
+      },
+      { 
+        id: "s2", 
+        category: "Website Design", 
+        title: "Tech Syndicate Web", 
+        desc: "A modern, high-performance web experience for IT firms.", 
+        img: "https://images.unsplash.com/photo-1551434678-e076c223a692?q=80&w=800", 
+        version: "v2.2.0", 
+        status: "Live",
+        summary: "A sleek, cinematic web experience optimized for high-conversion marketing and technical service demonstrations. Fully responsive with GSAP-driven scroll animations and high-impact visual direction.",
+        info: { client: "Tech Syndicate", year: "2023", role: "UI Architect", stack: "Framer, Tailwind, GSAP" },
+        images: [
+          "https://images.unsplash.com/photo-1551434678-e076c223a692?q=80&w=800", 
+          "https://images.unsplash.com/photo-1460925895917-afdab827c52f?q=80&w=800"
+        ],
+        url: "#"
+      },
+      { 
+        id: "s3", 
+        category: "System Development", 
+        title: "MIS Encryption Engine", 
+        desc: "Core archiving system for high-security data management.", 
+        img: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=800", 
+        version: "v8.0.4", 
+        status: "Encrypted",
+        summary: "Proprietary archiving logic node implementing custom AES-256 protocols for mission-critical legacy data porting. Optimized for zero-loss migration from legacy FoxPro environments.",
+        info: { client: "Gov Secure", year: "2022", role: "System Engineer", stack: "C#, FoxPro, SQL" },
+        images: [
+          "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=800", 
+          "https://images.unsplash.com/photo-1558494949-ef010cbdcc51?q=80&w=800"
+        ],
+        url: "#"
+      }
+    ]
+  };
+
+  const projectTabs = ["Website Design", "System Development", "AI Smart Platform", "Others"];
+  const awardTabs = ["Professional", "Academic", "Achievement"];
+
+  const filteredProjects = data.showcase.filter(p => p.category === activeProjectTab);
+  const filteredAwards = data.awards.filter(a => a.type === activeAwardTab);
+
+  const fadeInUp = {
+    initial: { y: 40, opacity: 0 },
+    whileInView: { y: 0, opacity: 1 },
+    viewport: { once: true },
+    transition: { duration: 0.6, ease: "easeOut" }
+  };
+
+  return (
+    <div className={`${isDarkMode ? 'dark bg-slate-950 text-white' : 'bg-white text-slate-900'} min-h-screen font-sans transition-colors duration-700 overflow-x-hidden selection:bg-purple-500 selection:text-white`}>
+      
+      <CustomCursor />
+
+      <div className={`fixed inset-0 pointer-events-none z-[999] ${isDarkMode ? 'opacity-[0.03]' : 'opacity-[0.05]'} bg-[url('https://grainy-gradients.vercel.app/noise.svg')]`} />
+      <motion.div className="fixed top-0 left-0 right-0 h-[3px] bg-purple-500 origin-left z-[1000]" style={{ scaleX }} />
+
+      <EvolutionModal 
+        isOpen={isEvolutionOpen} 
+        onClose={() => setIsEvolutionOpen(false)} 
+        data={data.evolution} 
+        isDarkMode={isDarkMode}
+      />
+
+      <AnimatePresence>
+        {selectedProject && (
+          <motion.div
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: "spring", damping: 30, stiffness: 200 }}
+            className={`fixed inset-0 z-[2000] overflow-y-auto ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-white text-slate-900'}`}
+          >
+            <div className="max-w-7xl mx-auto px-6 md:px-12 py-24">
+              <button 
+                onClick={() => setSelectedProject(null)}
+                className={`mb-12 flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.4em] ${isDarkMode ? 'text-white/40 hover:text-white' : 'text-slate-400 hover:text-slate-900'} transition-all group`}
+              >
+                <ChevronLeft size={16} className="group-hover:-translate-x-1 transition-transform" /> Back to Gallery
+              </button>
+
+              <div className="grid lg:grid-cols-12 gap-16 items-start">
+                <div className="lg:col-span-8 space-y-12">
+                  <div className="space-y-4">
+                    <Reveal>
+                      <h4 className="text-[10px] font-black uppercase tracking-[0.5em] text-purple-600 italic">Project Profile</h4>
+                    </Reveal>
+                    <Reveal delay={0.1}>
+                      <h2 className="text-4xl md:text-8xl font-black italic uppercase tracking-tighter leading-none">
+                        {selectedProject.title}
+                      </h2>
+                    </Reveal>
+                  </div>
+                  
+                  <ProjectSlider images={selectedProject.images} />
+                  
+                  <div className="space-y-8">
+                    <h3 className="text-[11px] font-black uppercase tracking-[0.5em] text-pink-500">The Mission</h3>
+                    <p className={`text-xl md:text-3xl font-medium leading-relaxed opacity-80 ${isDarkMode ? 'text-slate-300' : 'text-slate-700'}`}>
+                      {selectedProject.summary}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-4 lg:sticky lg:top-24">
+                  <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.4 }}
+                    className={`p-10 rounded-[3.5rem] border ${isDarkMode ? 'bg-slate-900 border-white/5 shadow-2xl' : 'bg-slate-50 border-slate-200 shadow-xl shadow-black/5'}`}
+                  >
+                    <h4 className="text-[10px] font-black uppercase tracking-[0.5em] mb-12 text-purple-500 italic">System Specs</h4>
+                    
+                    <div className="space-y-8">
+                      {[
+                        { label: 'Client', value: selectedProject.info.client },
+                        { label: 'Cycle', value: selectedProject.info.year },
+                        { label: 'Role', value: selectedProject.info.role },
+                        { label: 'Stack', value: selectedProject.info.stack },
+                        { label: 'Protocol', value: selectedProject.version },
+                        { label: 'Status', value: selectedProject.status },
+                      ].map(item => (
+                        <div key={item.label} className="flex justify-between items-start gap-4 pb-6 border-b border-black/5 dark:border-white/5 last:border-0">
+                          <span className="text-[9px] font-black uppercase tracking-widest opacity-40">{item.label}</span>
+                          <span className={`text-[10px] font-bold text-right italic ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{item.value}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <MagneticButton 
+                      onClick={() => window.open(selectedProject.url, '_blank')}
+                      className="mt-12 w-full py-6 bg-purple-600 text-white rounded-2xl flex items-center justify-center gap-4 text-[10px] font-black uppercase tracking-[0.3em] hover:bg-purple-700 transition-all shadow-xl shadow-purple-600/30"
+                    >
+                      Explore Project <ExternalLink size={14} />
+                    </MagneticButton>
+                  </motion.div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <nav className={`fixed top-0 w-full z-50 transition-all duration-700 ${scrolled ? (isDarkMode ? 'py-4 bg-slate-950/80' : 'py-4 bg-white/80') + ' backdrop-blur-md border-b border-black/5' : 'py-8'}`}>
+        <div className="max-w-7xl mx-auto px-6 md:px-12 flex items-center justify-between">
+          <div className="flex items-center gap-3 cursor-pointer group" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <div className="w-10 h-10 bg-purple-600 rounded-xl flex items-center justify-center text-white font-black text-lg transition-transform group-hover:rotate-12 group-hover:scale-110 shadow-lg shadow-purple-500/30">R</div>
+            <span className="text-base font-black uppercase tracking-widest italic">Rasyidah <span className="text-pink-500">.</span></span>
+          </div>
+
+          <div className="hidden md:flex items-center gap-10">
+            {['About', 'Expertise', 'Showcase', 'Contact'].map(item => (
+              <a key={item} href={`#${item.toLowerCase()}`} className={`text-[11px] font-black uppercase tracking-[0.3em] ${isDarkMode ? 'text-white/40 hover:text-purple-400' : 'text-slate-400 hover:text-purple-600'} transition-all`}>
+                {item}
+              </a>
+            ))}
+            <button onClick={() => setIsDarkMode(!isDarkMode)} className={`w-10 h-10 flex items-center justify-center rounded-full ${isDarkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-slate-100 hover:bg-slate-200'} transition-colors border ${isDarkMode ? 'border-white/10' : 'border-slate-200'}`}>
+              {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+          </div>
+          
+          <button className={`md:hidden p-2 ${isDarkMode ? 'text-white' : 'text-slate-900'}`} onClick={() => setIsMenuOpen(true)}>
+            <Menu size={24} />
+          </button>
+        </div>
+      </nav>
+
+      <main>
+        <motion.section 
+          style={{ scale: heroScale, opacity: heroOpacity }}
+          className="h-[110vh] flex flex-col items-center justify-center px-6 relative overflow-hidden"
+        >
+          <div className="absolute inset-0 flex flex-col justify-center items-center pointer-events-none select-none opacity-[0.03] dark:opacity-[0.05]">
+            <motion.h2 style={{ x: heroTextX }} className="text-[25vw] font-black italic uppercase leading-none whitespace-nowrap">ARCHITECT</motion.h2>
+            <motion.h2 style={{ x: heroTextXOpposite }} className="text-[25vw] font-black italic uppercase leading-none whitespace-nowrap text-purple-500">RESILIENCE</motion.h2>
+          </div>
+
+          <div className="relative z-10 max-w-5xl w-full text-center">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }} className="mb-8">
+              <div className="inline-flex items-center gap-4 px-6 py-2 rounded-full border border-purple-500/20 bg-purple-500/5 backdrop-blur-sm">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-[10px] font-black uppercase tracking-[0.5em] text-purple-600">v2.5.0-Stable Architecture</span>
+              </div>
+            </motion.div>
+
+            <motion.h1 initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }} className={`text-5xl md:text-[7.5rem] font-black leading-[0.8] tracking-tight italic uppercase mb-12 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+              Building <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-600 via-pink-500 to-yellow-500">High-Impact</span> <br />
+              Systems <span className="text-pink-500">.</span>
+            </motion.h1>
+
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 1 }} className="flex flex-col items-center gap-12">
+              <p className={`max-w-2xl text-lg md:text-2xl font-medium leading-relaxed ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                Engineering resilient IT ecosystems with <span className="text-purple-600 font-bold italic">cinematic precision</span> and 7+ years of legacy-to-cloud transformation expertise.
+              </p>
+              <div className="flex flex-wrap justify-center items-center gap-8">
+                <MagneticButton className="px-12 py-6 bg-slate-900 dark:bg-white dark:text-slate-950 text-white rounded-3xl font-black text-xs uppercase tracking-widest hover:scale-105 transition-all shadow-2xl shadow-purple-500/20" onClick={() => document.getElementById('about').scrollIntoView({ behavior: 'smooth' })}>
+                  Enter Protocol
+                </MagneticButton>
+                <button className={`flex items-center gap-4 text-[11px] font-black uppercase tracking-[0.4em] ${isDarkMode ? 'text-white/40 hover:text-white' : 'text-slate-400 hover:text-slate-900'} transition-all group`}>
+                  <Download size={18} className="group-hover:translate-y-1 transition-transform" /> Get Resume
+                </button>
+              </div>
+            </motion.div>
+          </div>
+
+          <div className="absolute inset-0 pointer-events-none">
+            {[
+              { Icon: Cpu, top: '20%', left: '15%', delay: 0, color: 'text-purple-500' },
+              { Icon: Database, top: '15%', right: '15%', delay: 0.2, color: 'text-pink-500' },
+              { Icon: Shield, bottom: '25%', left: '10%', delay: 0.4, color: 'text-yellow-500' },
+              { Icon: Terminal, bottom: '20%', right: '10%', delay: 0.6, color: 'text-teal-500' }
+            ].map((node, i) => (
+              <motion.div key={i} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 0.4, y: [0, -20, 0] }} transition={{ duration: 4, repeat: Infinity, delay: node.delay }} className={`absolute hidden lg:flex items-center justify-center w-20 h-20 rounded-3xl bg-white dark:bg-slate-900 border border-black/5 shadow-xl ${node.color}`} style={{ top: node.top, left: node.left, right: node.right, bottom: node.bottom }}>
+                <node.Icon size={32} strokeWidth={1.5} />
+              </motion.div>
+            ))}
+          </div>
+        </motion.section>
+
+        <section id="about" className={`py-40 px-6 ${isDarkMode ? 'bg-slate-900/40' : 'bg-slate-50'}`}>
+          <div className="max-w-7xl mx-auto">
+             <div className="space-y-16">
+                <div className="flex flex-col lg:flex-row lg:items-start items-center gap-16 lg:gap-24">
+                  <motion.div 
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    whileInView={{ opacity: 1, scale: 1 }}
+                    viewport={{ once: true }}
+                    style={{ y: personaImageY }}
+                    transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
+                    className="relative w-full lg:w-[450px] aspect-[4/5] flex-shrink-0"
+                  >
+                    <div className="absolute -inset-4 bg-gradient-to-tr from-purple-600/20 to-pink-500/20 rounded-[3rem] blur-2xl" />
+                    <div className="relative w-full h-full rounded-[3rem] overflow-hidden border border-white/10 shadow-2xl">
+                      <motion.img 
+                        src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=800" 
+                        alt="Rasyidah Bahari"
+                        className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-700"
+                      />
+                      <div className="absolute bottom-8 left-8 right-8 p-6 bg-slate-900/40 backdrop-blur-xl border border-white/10 rounded-2xl flex items-center justify-between">
+                        <div>
+                          <p className="text-[8px] font-black uppercase tracking-[0.3em] text-white/60 mb-1">Architect Id</p>
+                          <p className="text-xs font-black uppercase tracking-widest text-white">RB-077-SYS</p>
+                        </div>
+                        <div className="w-10 h-10 rounded-lg bg-purple-600 flex items-center justify-center text-white shadow-lg shadow-purple-600/30">
+                          <Fingerprint size={20} />
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+
+                  <div className="flex-1 space-y-12">
+                     <div className="pt-4 lg:pt-8">
+                        <Reveal>
+                          <h2 className="text-[12px] font-black uppercase tracking-[0.6em] text-pink-500 mb-8 italic">The Persona</h2>
+                        </Reveal>
+                        <h3 className={`text-5xl md:text-7xl font-black italic uppercase tracking-tighter leading-tight ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>Resilience <br /> by Design <span className="text-purple-500">.</span></h3>
+                     </div>
+                     
+                     <div className={`space-y-8 font-medium text-sm leading-relaxed ${isDarkMode ? 'text-slate-400' : 'text-slate-500'} max-w-2xl`}>
+                        <p>
+                          With over <span className="text-purple-600 font-bold">7 years</span> in the engineering trenches, I build digital backbones that withstand the test of time and traffic. 
+                        </p>
+                        <p>
+                          I believe that "modern" isn't just about the newest stack—it's about <span className={`italic font-bold ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>efficiency, readability, and surgical scalability.</span>
+                        </p>
+
+                        <div className="flex items-center gap-6 pt-4">
+                          <MagneticButton 
+                            onClick={() => setIsEvolutionOpen(true)}
+                            className={`px-10 py-6 rounded-3xl border flex items-center gap-4 transition-all group ${isDarkMode ? 'bg-white/5 border-white/10 hover:bg-white/10 text-white' : 'bg-slate-900 border-slate-900 text-white hover:bg-purple-700 hover:border-purple-700 shadow-xl shadow-black/5'}`}
+                          >
+                             <History size={20} className="group-hover:rotate-[-30deg] transition-transform duration-500" />
+                             <span className="text-[11px] font-black uppercase tracking-[0.3em]">Evolution Protocol</span>
+                             <ArrowRight size={18} className="group-hover:translate-x-2 transition-transform" />
+                          </MagneticButton>
+                        </div>
+                     </div>
+                  </div>
+                </div>
+
+                <div className="pt-16 border-t border-black/5 dark:border-white/5">
+                   <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-8">
+                      <div className="flex items-center gap-4">
+                         <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600"><Award size={20}/></div>
+                         <h4 className={`text-2xl font-black italic uppercase tracking-tighter ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>Recognition</h4>
+                      </div>
+
+                      <div className={`flex items-center p-1 rounded-2xl ${isDarkMode ? 'bg-white/5' : 'bg-slate-100'} border ${isDarkMode ? 'border-white/5' : 'border-slate-200'} w-fit`}>
+                         {awardTabs.map((tab) => (
+                           <button
+                             key={tab}
+                             onClick={() => setActiveAwardTab(tab)}
+                             className={`relative px-4 py-2 text-[9px] font-black uppercase tracking-widest transition-all ${activeAwardTab === tab ? (isDarkMode ? 'text-white' : 'text-purple-600') : (isDarkMode ? 'text-white/40' : 'text-slate-400')}`}
+                           >
+                             <span className="relative z-10">{tab}</span>
+                             {activeAwardTab === tab && (
+                               <motion.div 
+                                 layoutId="activeAwardTab" 
+                                 className={`absolute inset-0 ${isDarkMode ? 'bg-slate-800' : 'bg-white'} rounded-xl shadow-sm`} 
+                                 transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
+                               />
+                             )}
+                           </button>
+                         ))}
+                      </div>
+                   </div>
+
+                   <motion.div layout className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                     <AnimatePresence mode="popLayout">
+                        {filteredAwards.map((item) => (
+                          <motion.div 
+                            key={item.id}
+                            layout
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.95 }}
+                            transition={{ duration: 0.4 }}
+                            className={`p-6 rounded-3xl border flex flex-col justify-between ${isDarkMode ? 'bg-slate-950/40 border-white/5 hover:border-purple-500/30' : 'bg-white border-slate-100 hover:border-purple-600/30'} transition-all shadow-sm hover:shadow-lg`}
+                          >
+                             <div>
+                               <div className="flex items-center justify-between mb-3">
+                                  <span className={`text-[9px] font-black uppercase tracking-widest ${isDarkMode ? 'text-purple-400 bg-purple-500/10' : 'text-purple-600 bg-purple-500/5'} px-2 py-1 rounded-md`}>{item.type}</span>
+                               </div>
+                               <h5 className={`text-sm font-black uppercase tracking-widest mb-2 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{item.title}</h5>
+                               <p className={`text-xs font-medium leading-relaxed opacity-60 ${isDarkMode ? 'text-slate-300' : 'text-slate-500'}`}>{item.caption}</p>
+                             </div>
+
+                             <div className="mt-6 pt-4 border-t border-black/5 dark:border-white/5 flex items-center justify-between">
+                               <button className="flex items-center gap-2 text-[8px] font-black uppercase tracking-widest opacity-40 hover:opacity-100 hover:text-purple-600 transition-all group/btn">
+                                  <Download size={12} className="group-hover/btn:translate-y-0.5 transition-transform" />
+                                  Verify Document
+                               </button>
+                             </div>
+                          </motion.div>
+                        ))}
+                     </AnimatePresence>
+                   </motion.div>
+                </div>
+             </div>
+          </div>
+        </section>
+
+        <section id="expertise" className="py-40 px-6">
+          <div className="max-w-7xl mx-auto">
+            <motion.div {...fadeInUp} className="mb-20">
+              <h2 className="text-[10px] font-black tracking-[0.5em] uppercase text-purple-600 mb-4 flex items-center gap-2">
+                <div className="w-8 h-[2px] bg-purple-600" /> Mastery
+              </h2>
+              <h3 className={`text-5xl md:text-7xl font-black italic uppercase tracking-tighter ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>Stack Mastery <span className="text-yellow-500">.</span></h3>
+            </motion.div>
+
+            <div className="grid md:grid-cols-4 gap-6">
+              <motion.div {...fadeInUp} className={`md:col-span-2 p-10 md:p-14 rounded-[3.5rem] border ${isDarkMode ? 'bg-slate-900/40 border-white/5' : 'bg-white border-slate-100 shadow-xl shadow-black/5'} flex flex-col justify-center`}>
+                <div className="flex items-center gap-4 mb-10">
+                  <Code className="text-purple-600" size={32} />
+                  <h4 className="text-2xl font-black uppercase tracking-tighter italic">Development Stack</h4>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  {data.expertise.development.map(skill => (
+                    <span key={skill} className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:scale-105 hover:bg-purple-600 hover:text-white ${isDarkMode ? 'bg-white/5 text-slate-300 border border-white/5' : 'bg-slate-100 text-slate-900 border border-slate-200'}`}>
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </motion.div>
+              
+              <motion.div {...fadeInUp} className="p-10 md:p-14 bg-gradient-to-br from-purple-600 to-pink-600 text-white rounded-[3.5rem] flex flex-col items-center justify-center text-center shadow-xl shadow-purple-600/20 group">
+                <motion.div 
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
+                  className="mb-8 w-20 h-20 bg-white/10 rounded-2xl flex items-center justify-center backdrop-blur-sm border border-white/20"
+                >
+                  <Cpu size={36} strokeWidth={1.5} />
+                </motion.div>
+                <h4 className="text-2xl font-black mb-4 uppercase tracking-tighter leading-none italic">AI Platforms</h4>
+                <div className="text-[10px] font-black opacity-80 uppercase tracking-[0.2em] space-y-2">
+                  {data.expertise.aiPlatforms.map((p, i) => <div key={p}>{p} {i < data.expertise.aiPlatforms.length - 1 && <span className="opacity-40">•</span>}</div>)}
+                </div>
+              </motion.div>
+
+              <motion.div {...fadeInUp} className={`p-10 md:p-14 rounded-[3.5rem] border ${isDarkMode ? 'bg-slate-950/50 border-white/5' : 'bg-slate-50 border-slate-200'} flex flex-col justify-between`}>
+                <div>
+                  <Search className="text-purple-600 mb-8" size={32} strokeWidth={2.5} />
+                  <h4 className="text-xl font-black mb-6 uppercase tracking-tighter italic">Marketing</h4>
+                  <div className="space-y-3">
+                    {data.expertise.marketing.map(skill => <p key={skill} className="text-[10px] font-black opacity-60 uppercase tracking-[0.3em]">{skill}</p>)}
+                  </div>
+                </div>
+              </motion.div>
+
+              <motion.div {...fadeInUp} className="md:col-span-4 p-12 md:p-16 bg-slate-950 text-white rounded-[3.5rem] relative overflow-hidden group shadow-2xl">
+                 <div className="absolute -right-10 -bottom-10 opacity-10 group-hover:scale-110 group-hover:rotate-6 transition-all duration-1000 pointer-events-none"><Briefcase size={320} strokeWidth={0.5} /></div>
+                 <h4 className="text-4xl md:text-7xl font-black mb-12 italic uppercase tracking-tighter leading-none relative z-10">Workflow Architecture</h4>
+                 <div className="flex flex-wrap gap-4 relative z-10 max-w-4xl">
+                   {data.expertise.workflow.map(tool => <span key={tool} className="px-8 py-4 bg-white/5 backdrop-blur-md border border-white/5 rounded-2xl text-[11px] font-black uppercase tracking-[0.4em] hover:bg-white/10 transition-all shadow-lg">{tool}</span>)}
+                 </div>
+              </motion.div>
+            </div>
+          </div>
+        </section>
+
+        <section id="showcase" className={`py-40 px-6 border-y ${isDarkMode ? 'bg-slate-950/60 border-white/5' : 'bg-slate-50 border-slate-200'}`}>
+          <div className="max-w-7xl mx-auto">
+            <div className="text-center mb-24">
+               <Reveal>
+                 <h2 className="text-[12px] font-black uppercase tracking-[0.6em] text-pink-500 mb-6 italic">Active Operations</h2>
+               </Reveal>
+               <h3 className={`text-5xl md:text-8xl font-black italic uppercase tracking-tighter mb-16 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>The Showcase <span className="opacity-20">.</span></h3>
+               <div className={`flex flex-wrap justify-center gap-3 mb-24 p-2 ${isDarkMode ? 'bg-slate-950/50' : 'bg-white'} backdrop-blur-xl rounded-[2rem] w-fit mx-auto border ${isDarkMode ? 'border-white/5' : 'border-slate-200 shadow-xl shadow-black/5'}`}>
+                  {projectTabs.map(tab => (
+                    <button key={tab} onClick={() => setActiveProjectTab(tab)} className={`relative px-8 py-4 rounded-[1.5rem] text-[11px] font-black uppercase tracking-widest transition-all duration-500 ${activeProjectTab === tab ? 'text-white' : 'text-slate-400 hover:text-purple-600'}`}>
+                      <span className="relative z-10">{tab}</span>
+                      {activeProjectTab === tab && <motion.div layoutId="activeTab" className="absolute inset-0 bg-purple-600 rounded-[1.5rem] shadow-lg shadow-purple-600/30" transition={{ type: "spring", bounce: 0.2, duration: 0.6 }} />}
+                    </button>
+                  ))}
+               </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+               <AnimatePresence mode="wait">
+                  {filteredProjects.map((project, idx) => (
+                    <motion.div 
+                      key={project.id} 
+                      initial={{ opacity: 0, scale: 0.95 }} 
+                      animate={{ opacity: 1, scale: 1 }} 
+                      exit={{ opacity: 0, scale: 0.95 }} 
+                      transition={{ duration: 0.5, delay: idx * 0.1 }} 
+                      onClick={() => setSelectedProject(project)}
+                      className={`group relative h-[420px] rounded-[3rem] overflow-hidden cursor-pointer ${isDarkMode ? 'bg-slate-950 border-white/5' : 'bg-white border-slate-100'} border shadow-2xl shadow-black/5`}
+                    >
+                       <img 
+                        src={project.img} 
+                        alt={project.title} 
+                        className="w-full h-full object-cover opacity-40 group-hover:opacity-80 group-hover:scale-110 transition-all duration-1000" 
+                       />
+                       <div className={`absolute inset-0 bg-gradient-to-t ${isDarkMode ? 'from-slate-950 via-slate-950/20' : 'from-white via-transparent'} to-transparent opacity-90 pointer-events-none`} />
+                       
+                       <div className="absolute top-8 left-8 flex gap-2 pointer-events-none">
+                          <span className="px-3 py-1 bg-black/60 backdrop-blur-md text-[7px] font-black text-white uppercase rounded-lg border border-white/10">{project.version}</span>
+                          <span className="px-3 py-1 bg-purple-600/60 backdrop-blur-md text-[7px] font-black text-white uppercase rounded-lg border border-purple-500/20 flex items-center gap-1">
+                            <div className="w-1 h-1 bg-emerald-400 rounded-full animate-pulse" /> {project.status}
+                          </span>
+                       </div>
+
+                       <div className="absolute inset-0 p-8 flex flex-col justify-end">
+                          <div className="flex items-center gap-4 mb-4 pointer-events-none">
+                            <span className="w-8 h-[2px] bg-purple-500" />
+                            <span className="text-[9px] font-black uppercase tracking-widest text-purple-500">{project.category}</span>
+                          </div>
+                          <h4 className={`text-2xl md:text-3xl font-black italic uppercase tracking-tighter mb-4 pointer-events-none ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>{project.title}</h4>
+                          <p className={`text-xs font-medium max-w-sm leading-relaxed mb-8 opacity-0 group-hover:opacity-100 translate-y-4 group-hover:translate-y-0 transition-all duration-500 pointer-events-none ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>{project.desc}</p>
+                          <div className={`flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.3em] ${isDarkMode ? 'text-white' : 'text-slate-900'} group-hover:text-purple-600 transition-colors`}>
+                            Launch Project <ArrowRight size={16} className="group-hover:translate-x-2 transition-transform" />
+                          </div>
+                       </div>
+                    </motion.div>
+                  ))}
+               </AnimatePresence>
+            </div>
+          </div>
+        </section>
+
+        <section id="contact" className="py-40 px-6">
+          <div className="max-w-5xl mx-auto text-center">
+            <div className={`p-20 md:p-32 rounded-[5rem] ${isDarkMode ? 'bg-slate-900/40 border-white/5' : 'bg-white border-slate-200 shadow-2xl shadow-black/5'} border relative overflow-hidden group`}>
+               <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-purple-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-1000" />
+               <h4 className="text-[12px] font-black uppercase tracking-[1em] text-pink-500 mb-16 italic">Initialize Contact</h4>
+               <h3 className={`text-6xl md:text-[9rem] font-black italic uppercase tracking-tighter leading-none mb-20 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>Let's <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-600 via-pink-500 to-yellow-500">Sync.</span></h3>
+               <div className="flex flex-col md:flex-row items-center justify-center gap-12">
+                 <a href="mailto:syidah.sbahari@gmail.com" className="px-14 py-7 bg-purple-600 text-white rounded-[2rem] font-black text-sm uppercase tracking-widest hover:bg-purple-700 transition-all shadow-xl shadow-purple-600/30">Open Terminal</a>
+                 <div className="flex gap-6">
+                    {[Linkedin, Github, Globe].map((Icon, i) => <div key={i} className={`w-16 h-16 rounded-[1.5rem] border ${isDarkMode ? 'border-white/10 text-white/40 hover:text-purple-400 hover:border-purple-400/50' : 'border-slate-200 text-slate-400 hover:text-purple-600 hover:border-purple-600/30'} flex items-center justify-center transition-all cursor-pointer`}><Icon size={24} /></div>)}
+                 </div>
+               </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className={`py-16 border-t ${isDarkMode ? 'border-white/5' : 'border-slate-200'}`}>
+        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-10 opacity-60">
+           <p className="text-[10px] font-black uppercase tracking-[0.5em]">Rasyidah Bahari © 2024</p>
+           
+           <div className={`flex items-center gap-8 text-[9px] font-black uppercase tracking-[0.3em] ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+             <div className="flex items-center gap-3"><Server size={12} className="text-purple-600" /><span>SYS: ACTIVE</span></div>
+             <div className="flex items-center gap-3"><Activity size={12} className="text-pink-500" /><span>LATENCY: 12ms</span></div>
+             <div className="flex items-center gap-3"><HardDrive size={12} className="text-yellow-500" /><span>V: 2.5.0</span></div>
+           </div>
+        </div>
+      </footer>
+
+      <AnimatePresence>
+        {isMenuOpen && (
+          <motion.div initial={{ opacity: 0, x: '100%' }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: '100%' }} className={`fixed inset-0 z-[1200] ${isDarkMode ? 'bg-slate-950' : 'bg-white'} p-12 flex flex-col justify-center gap-10`}>
+            <button className={`absolute top-12 right-12 ${isDarkMode ? 'text-white' : 'text-slate-900'}`} onClick={() => setIsMenuOpen(false)}><X size={48} strokeWidth={1}/></button>
+            {['About', 'Expertise', 'Showcase', 'Contact'].map(item => <a key={item} href={`#${item.toLowerCase()}`} onClick={() => setIsMenuOpen(false)} className={`text-7xl font-black italic uppercase tracking-tighter ${isDarkMode ? 'text-white' : 'text-slate-900'} active:text-purple-600`}>{item}</a>)}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <style>{`
+        html { scroll-behavior: smooth; cursor: none; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #9333ea; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #7e22ce; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        
+        a, button, input, textarea { cursor: none !important; }
+      `}</style>
+    </div>
+  );
+};
+
+export default App;
